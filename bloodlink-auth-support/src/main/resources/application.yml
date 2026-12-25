@@ -14,6 +14,20 @@ spring:
       connect-timeout: 1s
   application:
     name: bloodlink-auth
+  mail:                                     # SMTP do envio de ativação/redefinição (só usado com bloodlink.mail.habilitado=true)
+    host: ${SPRING_MAIL_HOST:localhost}
+    port: ${SPRING_MAIL_PORT:1025}
+    username: ${SPRING_MAIL_USERNAME:}
+    password: ${SPRING_MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: ${SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH:false}
+          starttls:
+            enable: ${SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE:false}
+          connectiontimeout: 5000
+          timeout: 5000
+          writetimeout: 5000
   datasource:
     url: ${BLOODLINK_DB_URL:jdbc:postgresql://localhost:5432/bloodlink}
     username: ${BLOODLINK_DB_USER:bloodlink}
@@ -35,6 +49,9 @@ spring:
     exclude: org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
 
 bloodlink:
+  mail:
+    habilitado: ${BLOODLINK_MAIL_HABILITADO:false}   # true = envia de verdade por SMTP; false = só escreve o link no log
+    remetente: ${BLOODLINK_MAIL_REMETENTE:nao-responder@bloodlink.local}
   jwt:
     segredo: ${BLOODLINK_JWT_SEGREDO}     # o MESMO valor da bloodlink-api e da bloodlink-centro
     validade-access: 15m
@@ -42,7 +59,7 @@ bloodlink:
   servico:
     chave: ${BLOODLINK_SERVICO_CHAVE:}    # chave das rotas /internal/**; vazia = rotas fechadas
   front:
-    url: ${BLOODLINK_FRONT_URL:http://localhost:3000}   # base do link de ativação enviado ao doador
+    url: ${BLOODLINK_FRONT_URL:http://localhost:4200}   # base dos links de ativação e redefinição enviados por e-mail
   auth:
     login:
       max-tentativas: 5          # falhas seguidas antes de bloquear o e-mail
@@ -76,3 +93,5 @@ management:
   health:
     redis:
       enabled: false   # o Redis é só cache/limite e o sistema funciona sem ele; não derruba o health
+    mail:
+      enabled: false   # a falha do SMTP não deve derrubar o health do serviço
