@@ -19,7 +19,8 @@ public record CentroPublicoResponse(String centroId,
                                     List<String> diasFuncionamento,
                                     String abertura,
                                     String fechamento,
-                                    Double distanciaKm) {
+                                    Double distanciaKm,
+                                    Integer capacidadeDiaria) {
 
     public static CentroPublicoResponse de(CentroComDistancia item) {
         return de(item.centro(), item.distanciaKm());
@@ -39,6 +40,7 @@ public record CentroPublicoResponse(String centroId,
                 p.diasFuncionamento().stream().map(DiaSemana::name).toList(),
                 p.abertura() == null ? null : p.abertura().toString(),
                 p.fechamento() == null ? null : p.fechamento().toString(),
-                distanciaKm == null ? null : Math.round(distanciaKm * 10.0) / 10.0);
+                distanciaKm == null ? null : Math.round(distanciaKm * 10.0) / 10.0,
+                p.capacidadeDiaria());
     }
 }
