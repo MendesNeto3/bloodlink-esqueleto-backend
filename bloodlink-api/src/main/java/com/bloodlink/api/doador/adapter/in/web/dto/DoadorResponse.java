@@ -27,14 +27,24 @@ public record DoadorResponse(
         String cidade,
         String uf,
         OrigemCadastro origemCadastro,
-        LocalDate ultimaDoacaoDeclarada
+        LocalDate ultimaDoacaoDeclarada,
+        String cep,
+        String logradouro,
+        String numero,
+        String complemento,
+        String bairro
 ) {
     public static DoadorResponse de(Doador d) {
         return new DoadorResponse(
                 d.id(), d.nome(), mascarar(d.cpf()), d.dataNascimento(), d.sexo(),
                 d.tipoSanguineo(), d.pesoKg(), d.telefone(), d.email(),
                 d.consentimentoResponsavel(), d.ativo(), d.criadoEm(), d.atualizadoEm(),
-                d.cidade(), d.uf(), d.origemCadastro(), d.ultimaDoacaoDeclarada());
+                d.cidade(), d.uf(), d.origemCadastro(), d.ultimaDoacaoDeclarada(),
+                d.endereco() == null ? null : d.endereco().cep(),
+                d.endereco() == null ? null : d.endereco().logradouro(),
+                d.endereco() == null ? null : d.endereco().numero(),
+                d.endereco() == null ? null : d.endereco().complemento(),
+                d.endereco() == null ? null : d.endereco().bairro());
     }
 
     private static String mascarar(String cpf) {

@@ -5,6 +5,7 @@ import com.bloodlink.api.doador.application.port.in.DoadorRepositoryPort;
 import com.bloodlink.api.doador.application.port.out.AtualizarPerfilDoadorCommand;
 import com.bloodlink.api.doador.doadorException.OperacaoDoadorException;
 import com.bloodlink.api.doador.domain.Doador;
+import com.bloodlink.api.doador.domain.Endereco;
 import com.bloodlink.auth.shared.exceptions.RecursoNaoEncontradoException;
 import com.bloodlink.common.log.MascaraLog;
 import org.slf4j.Logger;
@@ -43,6 +44,8 @@ public class AtualizarPerfilDoadorService implements AtualizarPerfilDoadorUseCas
         String telefone = ValidacoesDoador.validarTelefone(comando.telefone());
         String cidade = ValidacoesDoador.validarCidade(comando.cidade());
         String uf = ValidacoesDoador.validarUf(comando.uf());
+        Endereco endereco = ValidacoesDoador.validarEndereco(comando.cep(), comando.logradouro(),
+                comando.numero(), comando.complemento(), comando.bairro());
 
         if ((cidade == null) != (uf == null)) {
             throw new IllegalArgumentException("Informe a cidade e a UF juntas");
@@ -52,13 +55,14 @@ public class AtualizarPerfilDoadorService implements AtualizarPerfilDoadorUseCas
         if (Objects.equals(atual.telefone(), telefone)
                 && Objects.equals(atual.cidade(), cidade)
                 && Objects.equals(atual.uf(), uf)
+                && Objects.equals(atual.endereco(), endereco)
                 && atual.pesoKg().compareTo(peso) == 0) {
             log.info("Perfil do doador {} sem alterações; nada foi gravado", id);
             return atual;
         }
 
         try {
-            Doador salvo = repositoryPort.salvar(atual.comPerfil(telefone, cidade, uf, peso, clock.instant()));
+            Doador salvo = repositoryPort.salvar(atual.comPerfil(telefone, cidade, uf, peso, endereco, clock.instant()));
             log.info("Perfil do doador {} atualizado", id);
             return salvo;
         } catch (RuntimeException e) {

@@ -8,6 +8,8 @@ import com.bloodlink.auth.shared.exceptions.ConflitoException;
 import com.bloodlink.common.cache.CacheJson;
 import com.bloodlink.tenant.TenantContext;
 import com.fasterxml.jackson.core.type.TypeReference;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -30,6 +32,9 @@ public class AgendamentoRepositoryAdapter implements AgendamentoRepositoryPort {
 
     private final AgendamentoJpaRepository jpa;
     private final CacheJson cache;
+
+    @PersistenceContext
+    private EntityManager em;
 
     public AgendamentoRepositoryAdapter(AgendamentoJpaRepository jpa, CacheJson cache) {
         this.jpa = jpa;
@@ -58,6 +63,20 @@ public class AgendamentoRepositoryAdapter implements AgendamentoRepositoryPort {
     @Override
     public Optional<Agendamento> buscarPorId(UUID id) {
         return jpa.findById(id).map(AgendamentoJpaEntity::paraDominio);
+    }
+
+    @Override
+    public Optional<Agendamento> buscarParaAtualizar(UUID id) {
+        return jpa.buscarTravadoPorId(id).map(AgendamentoJpaEntity::paraDominio);
+    }
+
+    @Override
+    public void travarHorario(LocalDate data, LocalTime hora) {
+        // lock de aviso do Postgres, liberado no commit/rollback; a chave inclui o tenant (schema)
+        // count(*) em vez do retorno void da função, que o Hibernate não sabe mapear
+        em.createNativeQuery("select count(*) from (select pg_advisory_xact_lock(hashtextextended(:chave, 0))) t")
+                .setParameter("chave", TenantContext.get() + "|" + data + "|" + hora)
+                .getSingleResult();
     }
 
     @Override
@@ -106,7 +125,7 @@ public class AgendamentoRepositoryAdapter implements AgendamentoRepositoryPort {
             if (filtroAgendamento.doadorId() != null) {
                 predicados.add(cb.equal(root.get("doadorId"), filtroAgendamento.doadorId()));
             }
-            return cb.and();
+            return cb.and(predicados.toArray(new jakarta.persistence.criteria.Predicate[0]));
         };
         Pageable pageable = PageRequest.of(0, limite,
                 Sort.by(Sort.Order.asc("data"), Sort.Order.asc("hora"), Sort.Order.asc("id")));

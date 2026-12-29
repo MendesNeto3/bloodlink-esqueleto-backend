@@ -10,6 +10,7 @@ import com.bloodlink.api.doador.domain.Doador;
 import com.bloodlink.auth.shared.exceptions.ConflitoException;
 import com.bloodlink.auth.shared.exceptions.RecursoNaoEncontradoException;
 import com.bloodlink.common.log.MascaraLog;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -74,6 +75,11 @@ public class DoacaoService implements DoacaoUseCase {
             return salva;
         } catch (RecursoNaoEncontradoException | ConflitoException e) {
             throw e;
+        } catch (DataIntegrityViolationException e) {
+            // duas requisições ao mesmo tempo: a verificação acima passou nas duas e o índice único barrou a segunda
+            log.warn("Doação do doador {} barrada por restrição do banco - causa: {}",
+                    comando.doadorId(), MascaraLog.causa(e));
+            throw new ConflitoException("Já existe uma doação registrada para este doador nesta data");
         } catch (RuntimeException e) {
             log.error("Falha ao registrar doação do doador {} - causa: {}", comando.doadorId(), MascaraLog.causa(e));
             log.debug("Detalhe da falha", e);

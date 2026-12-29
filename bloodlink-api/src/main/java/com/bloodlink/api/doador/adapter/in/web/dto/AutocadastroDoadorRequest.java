@@ -20,7 +20,12 @@ public record AutocadastroDoadorRequest(
         LocalDate ultimaDoacao,
         Boolean consentimentoResponsavel,
         Boolean aceiteArmazenamento,
-        FichaPreDoacaoRequest ficha) {
+        FichaPreDoacaoRequest ficha,
+        String cep,
+        String logradouro,
+        String numero,
+        String complemento,
+        String bairro) {
 
     public AutocadastroComando paraComando() {
         if (ficha == null || ficha.bemDeSaude() == null || ficha.dormiu6h() == null
@@ -35,6 +40,6 @@ public record AutocadastroDoadorRequest(
                 ficha.medicamentoOuVacina(), ficha.observacoes());
         return new AutocadastroComando(centroId, nome, cpf, dataNascimento, sexo, tipoSanguineo, pesoKg,
                 telefone, email, cidade, uf, ultimaDoacao, consentimentoResponsavel, aceiteArmazenamento,
-                respostas);
+                respostas, cep, logradouro, numero, complemento, bairro);
     }
 }

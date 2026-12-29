@@ -28,6 +28,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Clock;
 import java.time.LocalDate;
@@ -84,6 +86,7 @@ public class AgendamentoService implements AgendamentoUseCase {
     }
 
     @Override
+    @Transactional
     public Agendamento solicitar(SolicitarAgendamentoComando comando) {
         if (comando == null || comando.doadorId() == null) {
             throw new IllegalArgumentException("O id do doador é obrigatório");
@@ -117,6 +120,8 @@ public class AgendamentoService implements AgendamentoUseCase {
             if (!doador.ativo()) {
                 throw new ConflitoException("Doador inativo não pode ter agendamento");
             }
+            // serializa a disputa pelas vagas do horário; o índice único do banco já protege o "1 ativo por doador"
+            agendamentos.travarHorario(comando.data(), hora);
             if (agendamentos.buscarAtivoDoDoador(comando.doadorId()).isPresent()) {
                 throw new ConflitoException("Este doador já tem um agendamento ativo");
             }
@@ -154,12 +159,13 @@ public class AgendamentoService implements AgendamentoUseCase {
     }
 
     @Override
+    @Transactional
     public Agendamento cancelarDoDoador(UUID doadorId, UUID agendamentoId, String motivo) {
         exigir(doadorId, "O id do doador é obrigatório");
         exigir(agendamentoId, "O id do agendamento é obrigatório");
         String motivoValidado = texto(motivo, MOTIVO_MAXIMO, "O motivo");
         return executar("cancelar o agendamento", agendamentoId, () -> {
-            Agendamento atual = agendamentos.buscarPorId(agendamentoId)
+            Agendamento atual = agendamentos.buscarParaAtualizar(agendamentoId)
                     .filter(a -> a.doadorId().equals(doadorId))
                     .orElseThrow(() -> new RecursoNaoEncontradoException("Agendamento", agendamentoId));
             Agendamento cancelado = agendamentos.salvar(atual.cancelar(motivoValidado, clock.instant()));
@@ -189,10 +195,11 @@ public class AgendamentoService implements AgendamentoUseCase {
     }
 
     @Override
+    @Transactional
     public Agendamento confirmar(UUID agendamentoId) {
         exigir(agendamentoId, "O id do agendamento é obrigatório");
         return executar("confirmar o agendamento", agendamentoId, () -> {
-            Agendamento confirmado = agendamentos.salvar(buscarOuFalhar(agendamentoId).confirmar(clock.instant()));
+            Agendamento confirmado = agendamentos.salvar(buscarParaAtualizarOuFalhar(agendamentoId).confirmar(clock.instant()));
             log.info("Agendamento {} confirmado", confirmado.id());
             avisarConfirmacao(confirmado);
             return confirmado;
@@ -201,6 +208,24 @@ public class AgendamentoService implements AgendamentoUseCase {
 
     /** Aviso por e-mail é complementar: qualquer falha aqui não pode desfazer a confirmação já gravada. */
     private void avisarConfirmacao(Agendamento confirmado) {
+        aposCommit(() -> enviarAvisoConfirmacao(confirmado));
+    }
+
+    /** O aviso só sai depois que a confirmação foi gravada de fato; fora de transação, roda na hora. */
+    private static void aposCommit(Runnable acao) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    acao.run();
+                }
+            });
+        } else {
+            acao.run();
+        }
+    }
+
+    private void enviarAvisoConfirmacao(Agendamento confirmado) {
         try {
             Doador doador = doadores.buscarPorId(confirmado.doadorId()).orElse(null);
             if (doador == null || doador.email() == null || doador.email().isBlank()) {
@@ -215,12 +240,13 @@ public class AgendamentoService implements AgendamentoUseCase {
     }
 
     @Override
+    @Transactional
     public Agendamento cancelarPelaEquipe(UUID agendamentoId, String motivo) {
         exigir(agendamentoId, "O id do agendamento é obrigatório");
         String motivoValidado = texto(motivo, MOTIVO_MAXIMO, "O motivo");
         return executar("cancelar o agendamento", agendamentoId, () -> {
             Agendamento cancelado = agendamentos.salvar(
-                    buscarOuFalhar(agendamentoId).cancelar(motivoValidado, clock.instant()));
+                    buscarParaAtualizarOuFalhar(agendamentoId).cancelar(motivoValidado, clock.instant()));
             log.info("Agendamento {} cancelado pela equipe", cancelado.id());
             return cancelado;
         });
@@ -236,7 +262,7 @@ public class AgendamentoService implements AgendamentoUseCase {
         exigir(agendamentoId, "O id do agendamento é obrigatório");
         exigir(registradoPor, "Não foi possível identificar quem registrou a doação");
         return executar("concluir o agendamento", agendamentoId, () -> {
-            Agendamento atual = buscarOuFalhar(agendamentoId);
+            Agendamento atual = buscarParaAtualizarOuFalhar(agendamentoId);
             LocalDate hoje = LocalDate.now(clock);
             exigirConfirmadoNoDia(atual, hoje, "concluir");
             if (volumeMl < VOLUME_MINIMO_ML || volumeMl > VOLUME_MAXIMO_ML) {
@@ -252,10 +278,11 @@ public class AgendamentoService implements AgendamentoUseCase {
     }
 
     @Override
+    @Transactional
     public Agendamento registrarFalta(UUID agendamentoId) {
         exigir(agendamentoId, "O id do agendamento é obrigatório");
         return executar("registrar a falta", agendamentoId, () -> {
-            Agendamento atual = buscarOuFalhar(agendamentoId);
+            Agendamento atual = buscarParaAtualizarOuFalhar(agendamentoId);
             exigirConfirmadoNoDia(atual, LocalDate.now(clock), "registrar falta de");
             Agendamento faltou = agendamentos.salvar(atual.registrarFalta(clock.instant()));
             log.info("Falta registrada no agendamento {}", faltou.id());
@@ -280,6 +307,11 @@ public class AgendamentoService implements AgendamentoUseCase {
                         d == null || d.tipoSanguineo() == null ? null : d.tipoSanguineo().toString());
             }).toList();
         });
+    }
+
+    private Agendamento buscarParaAtualizarOuFalhar(UUID agendamentoId) {
+        return agendamentos.buscarParaAtualizar(agendamentoId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Agendamento", agendamentoId));
     }
 
     private Agendamento buscarOuFalhar(UUID agendamentoId) {

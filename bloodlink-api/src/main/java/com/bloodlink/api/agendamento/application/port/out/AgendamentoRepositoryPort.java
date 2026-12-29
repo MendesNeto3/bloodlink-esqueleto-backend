@@ -17,6 +17,21 @@ public interface AgendamentoRepositoryPort {
 
     Optional<Agendamento> buscarPorId(UUID id);
 
+    /**
+     * Mesma busca, mas travando a linha até o fim da transação: duas ações ao mesmo tempo no mesmo
+     * agendamento (confirmar e cancelar, por exemplo) rodam uma depois da outra, sem perder atualização.
+     */
+    default Optional<Agendamento> buscarParaAtualizar(UUID id) {
+        return buscarPorId(id);
+    }
+
+    /**
+     * Serializa quem está disputando as vagas de um horário (trava até o fim da transação);
+     * sem isso, duas solicitações simultâneas passam pela contagem e estouram o limite de vagas.
+     */
+    default void travarHorario(LocalDate data, LocalTime hora) {
+    }
+
     /** Pendente ou confirmado: no máximo um por doador. */
     Optional<Agendamento> buscarAtivoDoDoador(UUID doadorId);
 

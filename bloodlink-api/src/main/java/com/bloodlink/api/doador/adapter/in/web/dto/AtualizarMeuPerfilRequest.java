@@ -5,10 +5,13 @@ import com.bloodlink.api.doador.application.port.out.AtualizarPerfilDoadorComman
 import java.math.BigDecimal;
 import java.util.UUID;
 
-public record AtualizarMeuPerfilRequest(String telefone, String cidade, String uf, BigDecimal pesoKg) {
+public record AtualizarMeuPerfilRequest(String telefone, String cidade, String uf, BigDecimal pesoKg,
+                                        String cep, String logradouro, String numero, String complemento,
+                                        String bairro) {
 
     public AtualizarPerfilDoadorCommand paraComando(UUID doadorId) {
-        return new AtualizarPerfilDoadorCommand(doadorId, telefone, cidade, uf, pesoKg);
+        return new AtualizarPerfilDoadorCommand(doadorId, telefone, cidade, uf, pesoKg, cep, logradouro, numero,
+                complemento, bairro);
     }
 
     @Override

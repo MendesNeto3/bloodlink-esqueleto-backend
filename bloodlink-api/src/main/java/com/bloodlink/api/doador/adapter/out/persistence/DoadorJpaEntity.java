@@ -1,6 +1,7 @@
 package com.bloodlink.api.doador.adapter.out.persistence;
 
 import com.bloodlink.api.doador.domain.Doador;
+import com.bloodlink.api.doador.domain.Endereco;
 import com.bloodlink.api.doador.domain.OrigemCadastro;
 import com.bloodlink.api.doador.domain.SexoBiologico;
 import com.bloodlink.api.doador.domain.TipoSanguineo;
@@ -72,6 +73,21 @@ public class DoadorJpaEntity {
     @Column(name = "consentimento_lgpd_em")
     private Instant consentimentoLgpdEm;
 
+    @Column(length = 8)
+    private String cep;
+
+    @Column(length = 120)
+    private String logradouro;
+
+    @Column(length = 10)
+    private String numero;
+
+    @Column(length = 60)
+    private String complemento;
+
+    @Column(length = 80)
+    private String bairro;
+
     protected DoadorJpaEntity() {
     }
 
@@ -95,13 +111,23 @@ public class DoadorJpaEntity {
         e.ultimaDoacaoDeclarada = d.ultimaDoacaoDeclarada();
         e.origemCadastro = d.origemCadastro();
         e.consentimentoLgpdEm = d.consentimentoLgpdEm();
+        Endereco en = d.endereco();
+        if (en != null) {
+            e.cep = en.cep();
+            e.logradouro = en.logradouro();
+            e.numero = en.numero();
+            e.complemento = en.complemento();
+            e.bairro = en.bairro();
+        }
         return e;
     }
 
     public Doador paraDominio() {
+        Endereco endereco = cep == null && logradouro == null ? null
+                : new Endereco(cep, logradouro, numero, complemento, bairro);
         return new Doador(id, nome, cpf, dataNascimento, sexo, tipoSanguineo, pesoKg, telefone, email,
                 consentimentoResponsavel, ativo, criadoEm, atualizadoEm,
-                cidade, uf, ultimaDoacaoDeclarada, origemCadastro, consentimentoLgpdEm);
+                cidade, uf, ultimaDoacaoDeclarada, origemCadastro, consentimentoLgpdEm, endereco);
     }
 
     /** Dados pessoais nunca saem em log. */

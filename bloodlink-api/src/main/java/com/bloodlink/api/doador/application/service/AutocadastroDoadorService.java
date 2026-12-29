@@ -6,6 +6,7 @@ import com.bloodlink.api.doador.application.port.in.ContaDoadorPort;
 import com.bloodlink.api.doador.application.port.out.AutocadastroComando;
 import com.bloodlink.api.doador.doadorException.RegistroDoadorException;
 import com.bloodlink.api.doador.domain.Doador;
+import com.bloodlink.api.doador.domain.Endereco;
 import com.bloodlink.api.doador.domain.OrigemCadastro;
 import com.bloodlink.api.doador.domain.SexoBiologico;
 import com.bloodlink.api.doador.domain.TipoSanguineo;
@@ -77,6 +78,8 @@ public class AutocadastroDoadorService implements AutocadastroDoadorUseCase {
         }
         String cidade = ValidacoesDoador.validarCidade(comando.cidade());
         String uf = ValidacoesDoador.validarUf(comando.uf());
+        Endereco endereco = ValidacoesDoador.validarEndereco(comando.cep(), comando.logradouro(),
+                comando.numero(), comando.complemento(), comando.bairro());
         LocalDate ultimaDoacao = validarUltimaDoacao(comando.ultimaDoacao());
         boolean consentimentoResponsavel = Boolean.TRUE.equals(comando.consentimentoResponsavel());
         ValidacoesDoador.exigirConsentimentoSeAdolescente(nascimento, consentimentoResponsavel);
@@ -91,7 +94,7 @@ public class AutocadastroDoadorService implements AutocadastroDoadorUseCase {
         UUID doadorId = UUID.randomUUID();
         Doador novo = new Doador(doadorId, nome, cpf, nascimento, sexo, tipo, peso, telefone, email,
                 consentimentoResponsavel, true, agora, agora,
-                cidade, uf, ultimaDoacao, OrigemCadastro.AUTOCADASTRO, agora);
+                cidade, uf, ultimaDoacao, OrigemCadastro.AUTOCADASTRO, agora, endereco);
         AutocadastroComando.RespostasFicha r = comando.ficha();
         FichaPreDoacao ficha = new FichaPreDoacao(doadorId, r.bemDeSaude(), r.dormiu6h(), r.alimentadoHidratado(),
                 r.alcool12h(), r.procedimentoRecente(), r.gestanteAmamentando(), r.doencaRelevante(),

@@ -19,7 +19,22 @@ public record AutocadastroComando(
         LocalDate ultimaDoacao,
         Boolean consentimentoResponsavel,
         Boolean aceiteArmazenamento,
-        RespostasFicha ficha) {
+        RespostasFicha ficha,
+        String cep,
+        String logradouro,
+        String numero,
+        String complemento,
+        String bairro) {
+
+    /** Sem endereço (equipe, testes). */
+    public AutocadastroComando(String centroId, String nome, String cpf, LocalDate dataNascimento, String sexo,
+                               String tipoSanguineo, BigDecimal pesoKg, String telefone, String email,
+                               String cidade, String uf, LocalDate ultimaDoacao,
+                               Boolean consentimentoResponsavel, Boolean aceiteArmazenamento,
+                               RespostasFicha ficha) {
+        this(centroId, nome, cpf, dataNascimento, sexo, tipoSanguineo, pesoKg, telefone, email, cidade, uf,
+                ultimaDoacao, consentimentoResponsavel, aceiteArmazenamento, ficha, null, null, null, null, null);
+    }
 
     public record RespostasFicha(boolean bemDeSaude, boolean dormiu6h, boolean alimentadoHidratado,
                                  boolean alcool12h, boolean procedimentoRecente, boolean gestanteAmamentando,

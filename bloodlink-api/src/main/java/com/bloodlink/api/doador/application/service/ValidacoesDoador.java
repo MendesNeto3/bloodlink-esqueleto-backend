@@ -2,6 +2,8 @@ package com.bloodlink.api.doador.application.service;
 
 import org.springframework.stereotype.Component;
 
+import com.bloodlink.api.doador.domain.Endereco;
+
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -141,5 +143,34 @@ final class ValidacoesDoador {
             throw new IllegalArgumentException("E-mail inválido");
         }
         return limpo;
+    }
+
+    /** Endereço é opcional; se vier qualquer campo principal, CEP, rua, número e bairro são obrigatórios. */
+    static Endereco validarEndereco(String cep, String logradouro, String numero, String complemento, String bairro) {
+        String c = cep == null ? "" : cep.replaceAll("\\D", "");
+        String rua = limparTexto(logradouro);
+        String num = limparTexto(numero);
+        String comp = limparTexto(complemento);
+        String bai = limparTexto(bairro);
+        if (c.isEmpty() && rua == null && num == null && comp == null && bai == null) {
+            return null;
+        }
+        if (!c.matches("\\d{8}")) {
+            throw new IllegalArgumentException("CEP inválido: informe os 8 dígitos");
+        }
+        if (rua == null || num == null || bai == null) {
+            throw new IllegalArgumentException("Informe rua, número e bairro do endereço");
+        }
+        if (rua.length() > 120 || num.length() > 10 || bai.length() > 80 || (comp != null && comp.length() > 60)) {
+            throw new IllegalArgumentException("Endereço com campo maior que o permitido");
+        }
+        return new Endereco(c, rua, num, comp, bai);
+    }
+
+    private static String limparTexto(String t) {
+        if (t == null || t.isBlank()) {
+            return null;
+        }
+        return t.trim().replaceAll("\\s+", " ");
     }
 }
