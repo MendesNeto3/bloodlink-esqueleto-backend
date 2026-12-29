@@ -119,4 +119,19 @@ class ValidacoesDoadorTest {
             assertThatThrownBy(() -> ValidacoesDoador.validarEmail(ruim)).isInstanceOf(IllegalArgumentException.class);
         }
     }
+
+    @Test
+    @DisplayName("endereço: opcional; com dados exige CEP de 8 dígitos, rua, número e bairro")
+    void endereco() {
+        assertThat(ValidacoesDoador.validarEndereco(null, " ", null, "", null)).isNull();
+        var e = ValidacoesDoador.validarEndereco("01310-100", " Av.  Paulista ", "1000", " ap 12 ", "Bela Vista");
+        assertThat(e.cep()).isEqualTo("01310100");
+        assertThat(e.logradouro()).isEqualTo("Av. Paulista");
+        assertThat(e.complemento()).isEqualTo("ap 12");
+        assertThat(ValidacoesDoador.validarEndereco("01310100", "Rua A", "5", null, "Centro").complemento()).isNull();
+        assertThatThrownBy(() -> ValidacoesDoador.validarEndereco("123", "Rua A", "5", null, "Centro"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> ValidacoesDoador.validarEndereco("01310100", "Rua A", null, null, "Centro"))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
 }
