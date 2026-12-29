@@ -130,7 +130,8 @@ class AgendamentoServiceTest {
 
     private Agendamento encontrado(StatusAgendamento status, LocalDate data) {
         Agendamento a = agendamento(status, data);
-        when(agendamentos.buscarPorId(a.id())).thenReturn(Optional.of(a));
+        lenient().when(agendamentos.buscarPorId(a.id())).thenReturn(Optional.of(a));
+        lenient().when(agendamentos.buscarParaAtualizar(a.id())).thenReturn(Optional.of(a));
         return a;
     }
 
@@ -250,6 +251,20 @@ class AgendamentoServiceTest {
         assertThatThrownBy(() -> service.solicitar(comando(QUARTA, LocalTime.of(9, 0), OrigemAgendamento.DOADOR)))
                 .isInstanceOf(RegraDeNegocioException.class)
                 .hasMessage("O doador não está elegível para doar na data escolhida");
+    }
+
+    @Test
+    @DisplayName("a disputa pelas vagas é serializada: trava o horário antes de contar")
+    void travaOHorarioAntesDeContar() {
+        doadorElegivel();
+        when(agendamentos.contarAtivosNoHorario(QUARTA, LocalTime.of(9, 0))).thenReturn(0L);
+
+        service.solicitar(comando(QUARTA, LocalTime.of(9, 0), OrigemAgendamento.DOADOR));
+
+        var ordem = org.mockito.Mockito.inOrder(agendamentos);
+        ordem.verify(agendamentos).travarHorario(QUARTA, LocalTime.of(9, 0));
+        ordem.verify(agendamentos).contarAtivosNoHorario(QUARTA, LocalTime.of(9, 0));
+        ordem.verify(agendamentos).salvar(any());
     }
 
     @Test
@@ -381,7 +396,7 @@ class AgendamentoServiceTest {
         assertThatThrownBy(() -> service.confirmar(null)).isInstanceOf(IllegalArgumentException.class);
 
         UUID inexistente = UUID.randomUUID();
-        when(agendamentos.buscarPorId(inexistente)).thenReturn(Optional.empty());
+        when(agendamentos.buscarParaAtualizar(inexistente)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.confirmar(inexistente)).isInstanceOf(RecursoNaoEncontradoException.class);
 
         Agendamento jaConfirmado = encontrado(StatusAgendamento.CONFIRMADO, QUARTA);
